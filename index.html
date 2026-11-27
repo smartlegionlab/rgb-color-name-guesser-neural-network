@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RGB Color Name Guesser Neural Network</title>
+    <meta name="description" content="Interactive RGB Color Name Guesser Neural Network. A from-scratch MLP (3 -> 12 -> 12) in pure JavaScript that learns to name any RGB color live in your browser.">
+    <link rel="stylesheet" href="css/rgb-color-name-guesser-neural-network.css">
+</head>
+<body>
+<header class="site-head">
+    <h1 class="site-title">RGB Color Name Guesser <span class="hi">Neural Network</span><sup class="warn">v1.0.0</sup></h1>
+    <p class="site-sub">Interactive machine learning. A from-scratch MLP (3 -&gt; 12 -&gt; 12) in pure JavaScript
+        that learns to name any RGB color live in your browser.</p>
+    <div class="head-btns">
+        <a href="https://github.com/smartlegionlab/rgb-color-name-guesser-neural-network" target="_blank" rel="noopener">Repo</a>
+        <a href="https://smartlegionlab.github.io/interactive.html" target="_blank" rel="noopener">Projects</a>
+        <button type="button" onclick="openModal('helpModal')">? Help</button>
+        <button type="button" onclick="openModal('aboutModal')">About</button>
+    </div>
+</header>
+<div class="workspace">
+    <div class="panel">
+        <h3>1. Color Mixer</h3>
+        <div class="swatch" id="swatch"></div>
+        <div class="hex" id="hexText">#808080</div>
+        <div class="slider-row">
+            <span class="lbl">R</span>
+            <input type="range" id="rS" min="0" max="255" value="128" oninput="onRGB()">
+            <b id="rV">128</b>
+        </div>
+        <div class="slider-row">
+            <span class="lbl">G</span>
+            <input type="range" id="gS" min="0" max="255" value="128" oninput="onRGB()">
+            <b id="gV">128</b>
+        </div>
+        <div class="slider-row">
+            <span class="lbl">B</span>
+            <input type="range" id="bS" min="0" max="255" value="128" oninput="onRGB()">
+            <b id="bV">128</b>
+        </div>
+        <div class="class-btns" id="classBtns"></div>
+        <div class="btn-group">
+            <button type="button" class="btn-green" onclick="addSample()">+ Save Sample</button>
+            <button type="button" class="btn-info" onclick="autoGen()">Auto-gen</button>
+            <button type="button" class="btn-info" onclick="randomColor()">Random</button>
+        </div>
+        <div class="stats" id="datasetStats">Samples: 0 (12 classes)</div>
+        <div class="prediction" id="predText">Answer: -</div>
+        <div class="toast" id="toast"></div>
+    </div>
+    <div class="panel">
+        <h3>2. Network Brain (3 → 24 → 12)</h3>
+        <div class="canvas-area"><canvas id="netCanvas" width="640" height="470"></canvas></div>
+        <div class="btn-group">
+            <button type="button" class="btn-primary" id="trainBtn" onclick="toggleTrain()">Start Training</button>
+            <button type="button" class="btn-green" onclick="trainEpochs(600)">Fast Learn</button>
+            <button type="button" class="btn-red" onclick="resetNetwork()">Reset</button>
+        </div>
+        <div class="btn-group">
+            <span class="model-lbl">learning rate</span>
+            <button type="button" class="lr-btn" data-lr="0.5" onclick="setLR(0.5,this)">Med</button>
+            <button type="button" class="lr-btn" data-lr="0.9" onclick="setLR(0.9,this)">Fast</button>
+            <button type="button" class="lr-btn active" data-lr="0.25" onclick="setLR(0.25,this)">Precise</button>
+        </div>
+        <div class="btn-group">
+            <span class="model-lbl">optimizer</span>
+            <button type="button" class="opt-btn" data-opt="adam" onclick="setOpt('adam',this)">Adam</button>
+            <button type="button" class="opt-btn active" data-opt="sgd" onclick="setOpt('sgd',this)">SGD</button>
+        </div>
+        <div class="btn-group">
+            <span class="model-lbl">model</span>
+            <button type="button" class="btn-info" onclick="exportModel()">Export</button>
+            <button type="button" class="btn-info" onclick="importModel()">Import</button>
+            <input type="file" id="modelFile" accept="application/json" style="display:none" onchange="onImportFile(event)">
+        </div>
+        <div class="stats" id="trainStats">Epoch: 0 | Loss: - | Acc: 0%</div>
+        <div class="hint">input orbs = R, G, B channels · output orbs = 12 color names</div>
+    </div>
+    <div class="panel">
+        <h3>3. Learning Curve &amp; Confidence</h3>
+        <div class="canvas-area"><canvas id="lossCanvas" width="300" height="230"></canvas></div>
+        <div class="watch">
+            <div class="watch-swatch" id="watchS"></div>
+            <div class="watch-label" id="watchLabel">-</div>
+        </div>
+        <div class="conf-bars" id="confBars"></div>
+        <div class="stats" id="lossStats">Current: - | Best: -</div>
+        <div class="hint">green = loss (falls) · dashed blue = accuracy (rises) · bars = confidence per color</div>
+    </div>
+</div>
+<div class="modal-overlay" id="helpModal">
+    <div class="modal">
+        <button type="button" class="modal-close" onclick="closeModal(this)">&#10005;</button>
+        <h3>How to Use</h3>
+        <ol>
+            <li>The dataset is generated automatically on load (~1,900 colors across 12 classes).</li>
+            <li>Move the <b>R, G, B</b> sliders - the network guesses the color name with a confidence percentage.</li>
+            <li>Press <b class="accent">Auto-gen</b> to regenerate the dataset and <b class="accent">Start Training</b> to train.</li>
+            <li>Watch the <b class="accent">loss curve</b> fall and the <b class="accent">accuracy</b> rise in panel 3.</li>
+            <li>Teach the network yourself: pick a color chip below the sliders, then press <b class="accent">+ Save Sample</b>.</li>
+            <li><b class="accent">Random</b> throws a random color; try colors that sit between classes (teal, lime, navy).</li>
+            <li><b class="accent">Export / Import</b> saves and loads the trained brain as a JSON file.</li>
+        </ol>
+    </div>
+</div>
+<div class="modal-overlay" id="aboutModal">
+    <div class="modal">
+        <button type="button" class="modal-close" onclick="closeModal(this)">&#10005;</button>
+        <h3>About</h3>
+        <div class="ab-head">
+            <div class="ab-name">RGB Color Name Guesser Neural Network</div>
+            <div class="ab-ver">version 1.0.0</div>
+        </div>
+        <p><b>RGB Color Name Guesser Neural Network</b> is a real multilayer perceptron written from scratch in pure JavaScript: 3 inputs (normalized R, G, B) -&gt; 12 sigmoid hidden neurons -&gt; 12 softmax outputs, one per color class (red, orange, yellow, green, cyan, blue, purple, pink, brown, gray, black, white).</p>
+        <p><b>Loss:</b> cross-entropy with softmax, trained by mini-batch SGD with momentum (default) or Adam.</p>
+        <p><b>The dataset</b> is synthetic: thousands of HSV samples converted to RGB and labeled by a deterministic color rule, so the classes are fuzzy but consistent - exactly what makes color naming interesting for a small network.</p>
+        <p>Learn color naming the way you learned colors as a child: from many examples. Trained brains can be saved and loaded as JSON.</p>
+        <div class="ab-meta">
+            <div><b>Author:</b> Alexander Suvorov</div>
+            <div><b>License:</b> BSD 3-Clause</div>
+            <div><b>Repository:</b> <a href="https://github.com/smartlegionlab/rgb-color-name-guesser-neural-network" target="_blank" rel="noopener">github.com/smartlegionlab/rgb-color-name-guesser-neural-network</a></div>
+        </div>
+    </div>
+</div>
+<footer class="site-foot">
+    <p>&#169; 2026 <a href="https://github.com/smartlegionlab" target="_blank" rel="noopener">Smart Legion Lab</a> |
+        <a href="https://github.com/smartlegionlab/rgb-color-name-guesser-neural-network" target="_blank" rel="noopener">Repository</a> |
+        <a href="https://smartlegionlab.github.io/interactive/rgb-color-name-guesser-neural-network.html" target="_blank" rel="noopener">Site</a></p>
+</footer>
+<script src="js/rgb-color-name-guesser-neural-network.js"></script>
+</body>
+</html>
